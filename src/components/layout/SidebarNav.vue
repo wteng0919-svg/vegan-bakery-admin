@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { useRoute } from 'vue-router'
-import { Calendar, CollectionTag, Goods, Tickets } from '@element-plus/icons-vue'
+import { Calendar, CollectionTag, Goods, Setting, Tickets } from '@element-plus/icons-vue'
 
 defineProps<{
   collapsed: boolean
@@ -12,7 +12,7 @@ defineEmits<{
 }>()
 
 interface NavItem {
-  key: 'orders' | 'categories' | 'products' | 'capacity'
+  key: 'orders' | 'categories' | 'products' | 'capacity' | 'settings'
   label: string
   hint: string
   to: string
@@ -25,6 +25,7 @@ const navItems: NavItem[] = [
   { key: 'products', label: '商品与 SKU', hint: '新建、SKU、定制项与图片', to: '/products', icon: Goods },
   { key: 'categories', label: '商品分类', hint: '分类与启停管理', to: '/categories', icon: CollectionTag },
   { key: 'capacity', label: '产能与库存', hint: '时段、日产能与库存', to: '/capacity', icon: Calendar },
+  { key: 'settings', label: '经营设置', hint: '门店、片区、快递、满减与取消说明', to: '/settings', icon: Setting },
 ]
 
 const route = useRoute()
@@ -61,7 +62,7 @@ const activeKey = computed(() => route.meta.navKey ?? null)
 
     <div v-if="!collapsed" class="sidebar-foot">
       <p class="sidebar-foot__title">素屿·暖焙 · 运营后台</p>
-      <p class="sidebar-foot__text">订单、商品、分类、产能均读取真实后端数据</p>
+      <p class="sidebar-foot__text">订单、商品、分类、产能与经营设置均读取真实后端数据</p>
     </div>
   </div>
 </template>

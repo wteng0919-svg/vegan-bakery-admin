@@ -1,0 +1,240 @@
+/* 经营设置页与五个面板的通用样式（沿用暖棕/奶油品牌变量） */
+
+.settings-panel {
+  overflow: hidden;
+}
+
+.settings-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 16px 20px 12px;
+}
+
+.settings-panel__titles {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.settings-panel__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.settings-panel__subtitle {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-soft);
+  max-width: 82ch;
+}
+
+.settings-panel__state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+
+.settings-state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.settings-state-chip.is-dirty {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
+}
+
+.settings-state-chip.is-saved {
+  background: var(--success-bg);
+  border-color: var(--success-line);
+  color: var(--success-ink);
+}
+
+.settings-panel__divider {
+  height: 1px;
+  background: var(--line-soft);
+}
+
+.settings-panel__body {
+  padding: 16px 20px 18px;
+}
+
+.settings-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-muted);
+}
+
+.settings-panel__footer .el-button {
+  margin-left: 0;
+}
+
+.settings-panel__footer-hint {
+  margin-right: auto;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+
+.settings-skeleton {
+  padding: 16px 20px 20px;
+}
+
+.settings-error {
+  padding: 16px 20px 18px;
+}
+
+.settings-alert {
+  margin-bottom: 12px;
+}
+
+.settings-form :deep(.el-form-item) {
+  margin-bottom: 15px;
+}
+
+.settings-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.settings-form-grid .span-2 {
+  grid-column: 1 / -1;
+}
+
+.settings-field-hint {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.settings-field-hint .mono {
+  color: var(--text-regular);
+}
+
+.settings-form-note {
+  margin-top: 4px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: var(--surface-muted);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.settings-readonly-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-bottom: 12px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+
+.settings-readonly-strip__label {
+  font-weight: 650;
+  color: var(--text-regular);
+}
+
+.settings-readonly-strip .mono {
+  color: var(--brand-dark);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.settings-readonly-strip__hint {
+  color: var(--text-soft);
+}
+
+.settings-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.settings-switch-row__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-regular);
+}
+
+.settings-switch-row__label.is-on {
+  color: var(--success-ink);
+}
+
+.settings-switch-row__label.is-off {
+  color: var(--muted-ink);
+}
+
+.settings-auto-grow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .settings-panel__header {
+    padding: 13px 12px 10px;
+  }
+  .settings-panel__body {
+    padding: 12px 12px 14px;
+  }
+  .settings-panel__footer {
+    padding: 10px 12px 14px;
+  }
+  .settings-panel__footer-hint {
+    flex: 1 1 100%;
+  }
+  .settings-panel__footer .el-button {
+    flex: 1 1 120px;
+  }
+  .settings-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .settings-skeleton {
+    padding: 12px;
+  }
+  .settings-error {
+    padding: 12px;
+  }
+}

@@ -54,6 +54,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '产能与库存', navKey: 'capacity' },
       },
       {
+        path: 'settings',
+        name: 'settings',
+        component: () => import('@/pages/SettingsPage.vue'),
+        meta: { title: '经营设置', navKey: 'settings' },
+      },
+      {
         path: ':pathMatch(.*)*',
         name: 'not-found',
         component: () => import('@/pages/NotFoundPage.vue'),
