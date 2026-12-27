@@ -3,6 +3,8 @@ import { clearStoredSession, readStoredSession } from './session'
 
 const DEFAULT_BASE_URL = '/api/v1'
 export const DEFAULT_TIMEOUT_MS = 15_000
+/** 图片上传等文件请求使用更长的超时时间 */
+export const UPLOAD_TIMEOUT_MS = 60_000
 
 function resolveBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL
@@ -104,6 +106,7 @@ function codeForStatus(status: number): string {
   if (status === 404) return 'NOT_FOUND'
   if (status === 405) return 'METHOD_NOT_ALLOWED'
   if (status === 409) return 'CONFLICT'
+  if (status === 413) return 'FILE_TOO_LARGE'
   if (status === 422) return 'VALIDATION_ERROR'
   if (status >= 500) return 'INTERNAL_ERROR'
   return 'REQUEST_FAILED'
@@ -115,6 +118,7 @@ function fallbackMessageForStatus(status: number): string {
   if (status === 404) return '请求的内容不存在或已被移除'
   if (status === 405) return '当前操作暂不支持'
   if (status === 409) return '当前状态已发生变化，请刷新后重试'
+  if (status === 413) return '上传文件过大，请压缩后重试（后端默认上限 5MB）'
   if (status === 422) return '提交的内容不符合要求，请检查填写项'
   if (status >= 500) return '服务暂时不可用，请稍后重试'
   return '请求没有成功，请稍后重试'
@@ -213,10 +217,16 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
     if (requestToken) requestHeaders.Authorization = `Bearer ${requestToken}`
   }
 
-  let serializedBody: string | undefined
+  let requestBody: BodyInit | undefined
   if (body !== undefined) {
-    requestHeaders['Content-Type'] = 'application/json'
-    serializedBody = JSON.stringify(body)
+    if (typeof FormData !== 'undefined' && body instanceof FormData) {
+      // FormData：不设置 Content-Type / 不 JSON.stringify，让浏览器自动生成 multipart boundary
+      delete requestHeaders['Content-Type']
+      requestBody = body
+    } else {
+      requestHeaders['Content-Type'] = 'application/json'
+      requestBody = JSON.stringify(body)
+    }
   }
 
   const controller = new AbortController()
@@ -247,7 +257,7 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
     response = await fetch(buildUrl(path, query), {
       method,
       headers: requestHeaders,
-      body: serializedBody,
+      body: requestBody,
       signal: controller.signal,
       cache: 'no-store',
     })

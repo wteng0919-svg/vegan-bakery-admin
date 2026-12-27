@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Refresh } from '@element-plus/icons-vue'
-import type { AdminOrder, OrderTransitionPayload } from '@/types'
+import type { AdminOrder, OrderLine, OrderTransitionPayload } from '@/types'
 import CopyButton from '@/components/common/CopyButton.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import OrderActionDialog from '@/components/orders/OrderActionDialog.vue'
@@ -114,6 +114,12 @@ const isDevEnv = import.meta.env.DEV
 const showDevRefund = computed(
   () => isDevEnv && order.value?.paymentStatus === 'refunding',
 )
+
+/** 订单行图片：优先下单时 imageUrl 快照；旧订单回退 imageKey 演示插画 */
+function orderLineImage(item: OrderLine): string | null {
+  if (item.imageUrl) return item.imageUrl
+  return productImageUrl(item.imageKey)
+}
 
 async function loadOrder(mode: LoadMode = 'reset'): Promise<void> {
   if (!props.orderNo) {
@@ -583,9 +589,10 @@ onBeforeUnmount(() => {
                 >
                   <div class="order-item__thumb">
                     <img
-                      v-if="productImageUrl(item.imageKey)"
-                      :src="productImageUrl(item.imageKey) || undefined"
-                      :alt="`${item.productName} 演示插画`"
+                      v-if="orderLineImage(item)"
+                      :src="orderLineImage(item) || undefined"
+                      :alt="item.imageUrl ? `${item.productName} 商品图` : `${item.productName} 演示插画`"
+                      :class="{ 'is-illustration': !item.imageUrl }"
                       loading="lazy"
                     />
                     <span v-else aria-hidden="true">{{ item.productName.slice(0, 1) || '商' }}</span>
@@ -1095,6 +1102,9 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.order-item__thumb img.is-illustration {
   transform: scale(1.22);
 }
 

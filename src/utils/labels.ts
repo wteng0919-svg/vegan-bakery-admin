@@ -1,5 +1,6 @@
 import type {
   Channel,
+  CustomizationGroup,
   Fulfillment,
   FulfillmentStatus,
   PaymentStatus,
@@ -40,6 +41,17 @@ export const ROLE_LABELS: Record<string, string> = {
   owner: '店主',
   staff: '店员',
   operator: '运营',
+}
+
+export const CUSTOMIZATION_GROUP_OPTIONS: { value: CustomizationGroup; label: string }[] = [
+  { value: 'cake', label: '蛋糕定制' },
+  { value: 'gift', label: '礼品包装' },
+  { value: 'service', label: '服务' },
+  { value: 'note', label: '备注留言' },
+]
+
+export function getCustomizationGroupLabel(value: string): string {
+  return CUSTOMIZATION_GROUP_OPTIONS.find((option) => option.value === value)?.label ?? value ?? '—'
 }
 
 export const PAYMENT_STATUS_OPTIONS: LabelOption<PaymentStatus>[] = [

@@ -325,6 +325,8 @@ export interface InventorySkuInfo {
   productName: string
   specLabel: string
   code: string
+  /** 后台商品接口返回的 trackInventory；旧接口未返回时为 undefined（仍逐个探测库存接口兜底） */
+  trackInventory?: boolean
 }
 
 export function inventoryRemaining(inventory: Inventory): number {

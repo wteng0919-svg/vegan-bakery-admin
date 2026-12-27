@@ -76,7 +76,7 @@ const skuChoices = computed(() => {
     for (const sku of product.skus) {
       choices.push({
         value: sku.id,
-        label: `${product.name} · ${sku.specLabel}（${sku.code}）${sku.isActive ? '' : '［已下架］'}`,
+        label: `${product.name} · ${sku.specLabel}（${sku.code}）${sku.isActive ? '' : '［已下架］'}${sku.trackInventory ? '［库存管理］' : ''}`,
       })
     }
   }

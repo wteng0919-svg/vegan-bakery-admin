@@ -31,6 +31,8 @@ export interface OrderLine {
   productName: string
   skuLabel: string
   imageKey: string
+  /** 下单时主图 URL 快照（旧订单无此字段 / null，回退 imageKey 插画） */
+  imageUrl?: string | null
   quantity: number
   basePriceCents: number
   unitPriceCents: number

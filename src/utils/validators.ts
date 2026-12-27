@@ -1,6 +1,13 @@
 /** 后端整型列安全上限 */
 export const MAX_SAFE_DB_INT = 2_147_483_647
 
+/* 与后端 admin/schemas.py 一致的正则 */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const CATEGORY_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/
+export const SKU_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+export const OPTION_ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/
+export const OPTION_VALUE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+
 export type IntegerParseResult =
   | { ok: true; value: number }
   | { ok: false; reason: 'empty' | 'format' | 'range' }
@@ -45,4 +52,9 @@ export function sameStringSet(a: readonly string[], b: readonly string[]): boole
   const left = [...new Set(a)].sort()
   const right = [...new Set(b)].sort()
   return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
+/** 字符串数组是否一致（顺序敏感，用于 ingredients / allergens / highlights 的变更比较） */
+export function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index])
 }

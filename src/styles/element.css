@@ -116,6 +116,8 @@
   --el-dialog-box-shadow: var(--shadow-lg);
   border: 1px solid var(--line);
   background: var(--surface);
+  /* 固定宽度的弹窗在窄屏（如 390px）下不超出视口 */
+  max-width: calc(100vw - 24px);
 }
 
 .el-dialog__header {

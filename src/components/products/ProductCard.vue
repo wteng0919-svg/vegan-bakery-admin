@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowDown, EditPen } from '@element-plus/icons-vue'
-import type { Product, ProductSku } from '@/types'
+import { ArrowDown, EditPen, Picture, Plus } from '@element-plus/icons-vue'
+import type { AdminCategory, Product, ProductSku } from '@/types'
 import StatusTag from '@/components/common/StatusTag.vue'
-import { productImageUrl } from '@/utils/assets'
+import { resolveProductImageUrl } from '@/utils/assets'
+import { buildProductReadiness, getProductCategoryName, isProductCategoryActive } from '@/utils/catalog'
 import {
-  getCategoryLabel,
   getChannelLabel,
   getFulfillmentLabel,
 } from '@/utils/labels'
@@ -13,13 +13,17 @@ import { formatMoney } from '@/utils/money'
 
 const props = defineProps<{
   product: Product
+  categories?: AdminCategory[]
   busyProduct?: boolean
   busySkuId?: string | null
 }>()
 
 const emit = defineEmits<{
   'edit-product': [product: Product]
+  'create-sku': [product: Product]
   'edit-sku': [product: Product, sku: ProductSku]
+  'edit-customizations': [product: Product, sku: ProductSku]
+  'manage-images': [product: Product]
   'toggle-product': [product: Product, nextActive: boolean]
   'toggle-sku': [product: Product, sku: ProductSku, nextActive: boolean]
 }>()
@@ -27,13 +31,30 @@ const emit = defineEmits<{
 const detailsOpen = ref(false)
 
 const detailsId = computed(() => `product-details-${props.product.id}`)
-const imageUrl = computed(() => productImageUrl(props.product.imageKey))
+const imageUrl = computed(() => resolveProductImageUrl(props.product))
+const imageCount = computed(() => props.product.images?.length ?? 0)
+const hasRealImage = computed(() => Boolean(props.product.imageUrl) || imageCount.value > 0)
 const productActive = computed(() => Boolean(props.product.isActive))
-const productStatusMeta = computed(() =>
-  productActive.value
-    ? { label: '已上架', tone: 'success' as const }
-    : { label: '已下架', tone: 'muted' as const },
+const categoryName = computed(() =>
+  getProductCategoryName(props.product, props.categories),
 )
+const categoryActive = computed(() =>
+  isProductCategoryActive(props.product, props.categories),
+)
+const readiness = computed(() => buildProductReadiness(props.product, props.categories))
+
+const productStatusMeta = computed(() => {
+  if (productActive.value) return { label: '已上架', tone: 'success' as const }
+  if (!readiness.value.complete) return { label: '草稿 · 待完善', tone: 'warn' as const }
+  return { label: '已下架', tone: 'muted' as const }
+})
+
+const switchHint = computed(() => {
+  if (productActive.value) return '关闭后顾客端不可见，不删除任何记录'
+  if (!readiness.value.ready) return '请先完成下方上架准备检查'
+  return '打开开关并确认后即可上架'
+})
+
 const activeSkuCount = computed(
   () => props.product.skus.filter((sku) => Boolean(sku.isActive)).length,
 )
@@ -63,14 +84,17 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
 <template>
   <article class="product-card panel" :aria-label="`商品 ${product.name}`">
     <div class="product-head">
-      <div class="product-thumb">
+      <div class="product-thumb" :class="{ 'is-placeholder': !imageUrl }">
         <img
           v-if="imageUrl"
           :src="imageUrl"
-          :alt="`${product.name} 演示插画`"
+          :alt="hasRealImage ? `${product.name} 商品图` : `${product.name} 演示插画`"
           loading="lazy"
         />
-        <span v-else aria-hidden="true">{{ product.name.slice(0, 1) || '商' }}</span>
+        <span v-else class="thumb-placeholder">
+          <span class="thumb-placeholder__mark" aria-hidden="true">素</span>
+          <span class="thumb-placeholder__text">暂无图片</span>
+        </span>
       </div>
 
       <div class="product-title-block">
@@ -78,14 +102,17 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
           <h2 class="product-name">{{ product.name }}</h2>
           <span v-if="product.badge" class="badge-chip">{{ product.badge }}</span>
           <StatusTag :meta="productStatusMeta" />
+          <span v-if="!categoryActive" class="category-off-chip">分类已停用</span>
         </div>
         <p class="product-tagline">{{ product.tagline || '暂无一句话卖点' }}</p>
         <div class="product-meta">
           <span class="meta-chip">
             slug <span class="mono">{{ product.slug }}</span>
           </span>
-          <span class="meta-chip">分类 · {{ getCategoryLabel(product.category) }}</span>
+          <span class="meta-chip">分类 · {{ categoryName }}</span>
           <span class="meta-chip">提前预订 {{ product.leadTimeDays }} 天</span>
+          <span class="meta-chip">图片 {{ imageCount }} 张</span>
+          <span class="meta-chip">排序 <span class="num">{{ product.sortOrder }}</span></span>
           <span class="meta-chip">商品 ID · <span class="mono">{{ product.id }}</span></span>
         </div>
         <div class="product-channels">
@@ -96,11 +123,38 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
           </span>
           <span v-if="product.channels.length === 0" class="text-soft">未配置销售通道</span>
         </div>
+
+        <div
+          v-if="!productActive"
+          class="readiness-strip"
+          aria-label="上架准备检查"
+        >
+          <span class="readiness-strip__label">上架准备</span>
+          <span
+            v-for="item in readiness.items"
+            :key="item.key"
+            class="ready-chip"
+            :class="
+              item.ok
+                ? 'is-ok'
+                : item.blocking
+                  ? 'is-bad'
+                  : 'is-suggest'
+            "
+            :title="item.detail"
+          >
+            <span class="ready-chip__mark" aria-hidden="true">{{ item.ok ? '✓' : '!' }}</span>
+            {{ item.label }}
+          </span>
+        </div>
+        <p v-if="!productActive && !readiness.ready" class="readiness-detail">
+          暂不能上架：{{ readiness.blockers[0] }}
+        </p>
       </div>
 
       <div class="product-side">
         <div class="product-switch">
-          <span class="switch-title">商品上下架</span>
+          <span class="switch-title">{{ productActive ? '商品上下架' : '上架开关（当前为草稿/下架）' }}</span>
           <div class="switch-line">
             <el-switch
               :model-value="productActive"
@@ -110,12 +164,27 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
               @change="onProductSwitchChange"
             />
             <span class="switch-label" :class="productActive ? 'is-on' : 'is-off'">
-              {{ productActive ? '已上架' : '已下架' }}
+              {{ productActive ? '已上架' : '未上架' }}
             </span>
           </div>
-          <p class="switch-hint">下架后顾客端不可见，不删除任何记录</p>
+          <p class="switch-hint">{{ switchHint }}</p>
         </div>
-        <el-button :icon="EditPen" @click="emit('edit-product', product)">编辑商品</el-button>
+        <div class="product-side__actions">
+          <el-button
+            :icon="EditPen"
+            :disabled="Boolean(busyProduct)"
+            @click="emit('edit-product', product)"
+          >
+            编辑商品
+          </el-button>
+          <el-button
+            :icon="Picture"
+            :disabled="Boolean(busyProduct)"
+            @click="emit('manage-images', product)"
+          >
+            管理图片
+          </el-button>
+        </div>
       </div>
     </div>
 
@@ -127,19 +196,36 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
             <span class="count-chip">{{ product.skus.length }}</span>
             <span class="sku-section__on">{{ activeSkuCount }} 个销售中</span>
           </h3>
-          <span class="sku-section__hint">SKU 可独立上下架；价格、限购、履约方式在「编辑 SKU」中维护</span>
+          <div class="sku-section__actions">
+            <span class="sku-section__hint">SKU 可独立上下架；定制项在 SKU 行单独编辑</span>
+            <el-button
+              type="primary"
+              plain
+              size="small"
+              :icon="Plus"
+              :disabled="Boolean(busyProduct)"
+              @click="emit('create-sku', product)"
+            >
+              新增 SKU
+            </el-button>
+          </div>
         </div>
 
-        <div v-if="product.skus.length === 0" class="sku-empty">该商品暂时没有 SKU 记录。</div>
+        <div v-if="product.skus.length === 0" class="sku-empty">
+          该商品还没有 SKU。草稿允许暂时没有 SKU；点击右上角「新增 SKU」添加规格后才能上架（至少保留一个启用且履约方式匹配的 SKU）。
+        </div>
         <div v-else class="sku-table-wrap">
           <el-table :data="product.skus" row-key="id" class="sku-table">
-            <el-table-column label="SKU 规格" min-width="230">
+            <el-table-column label="SKU 规格" min-width="236">
               <template #default="scope">
                 <div class="sku-spec">
                   <span class="sku-spec__label">{{ scope.row.specLabel }}</span>
                   <span class="sku-spec__meta">
                     <span class="mono">{{ scope.row.code }}</span>
                     <span class="mono sku-spec__id">{{ scope.row.id }}</span>
+                  </span>
+                  <span class="sku-spec__meta">
+                    排序 {{ scope.row.sortOrder ?? '—' }}
                   </span>
                 </div>
               </template>
@@ -154,13 +240,13 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
               </template>
             </el-table-column>
 
-            <el-table-column label="每单限购" min-width="92">
+            <el-table-column label="每单限购" min-width="86">
               <template #default="scope">
                 <span class="num">{{ scope.row.maxPerOrder }} 件</span>
               </template>
             </el-table-column>
 
-            <el-table-column label="支持履约方式" min-width="196">
+            <el-table-column label="支持履约方式" min-width="176">
               <template #default="scope">
                 <div class="sku-ful">
                   <span
@@ -175,7 +261,39 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
               </template>
             </el-table-column>
 
-            <el-table-column label="SKU 状态" min-width="156">
+            <el-table-column label="库存方式" min-width="104">
+              <template #default="scope">
+                <span
+                  v-if="typeof scope.row.trackInventory === 'boolean'"
+                  class="track-chip"
+                  :class="scope.row.trackInventory ? 'is-inventory' : 'is-capacity'"
+                >
+                  {{ scope.row.trackInventory ? '库存管理' : '制作产能' }}
+                </span>
+                <span v-else class="text-soft">—</span>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="定制项" min-width="136">
+              <template #default="scope">
+                <div class="sku-custom">
+                  <span class="sku-custom__count">
+                    {{ scope.row.customizations?.length ? `${scope.row.customizations.length} 项` : '未配置' }}
+                  </span>
+                  <el-button
+                    link
+                    type="primary"
+                    size="small"
+                    :disabled="busySkuId === scope.row.id || Boolean(busyProduct)"
+                    @click="emit('edit-customizations', product, scope.row)"
+                  >
+                    定制项
+                  </el-button>
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="SKU 状态" min-width="152">
               <template #default="scope">
                 <div class="sku-status">
                   <el-switch
@@ -192,13 +310,13 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
               </template>
             </el-table-column>
 
-            <el-table-column label="操作" width="104" fixed="right">
+            <el-table-column label="操作" width="100" fixed="right">
               <template #default="scope">
                 <el-button
                   link
                   type="primary"
                   size="small"
-                  :disabled="busySkuId === scope.row.id"
+                  :disabled="busySkuId === scope.row.id || Boolean(busyProduct)"
                   @click="emit('edit-sku', product, scope.row)"
                 >
                   编辑 SKU
@@ -217,14 +335,14 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
           :aria-controls="detailsId"
           @click="detailsOpen = !detailsOpen"
         >
-          <span>文案、配料与过敏原（只读信息）</span>
+          <span>商品文案、配料、过敏原与亮点</span>
           <el-icon class="readonly-toggle__icon" :class="{ 'is-open': detailsOpen }">
             <ArrowDown />
           </el-icon>
         </button>
         <el-collapse-transition>
           <div v-show="detailsOpen" :id="detailsId" class="readonly-body">
-            <p v-if="!hasReadonlyContent" class="text-soft">暂无更多只读信息。</p>
+            <p v-if="!hasReadonlyContent" class="text-soft">暂无更多商品文案信息。</p>
             <template v-else>
               <div class="readonly-grid">
                 <div v-if="product.description" class="readonly-block readonly-block--wide">
@@ -277,7 +395,7 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
                 </div>
               </div>
               <p class="readonly-note">
-                配料、过敏原、亮点与定制项当前为只读展示；编辑它们及上传图片待后端扩展。
+                文案、配料、过敏原、亮点与排序可在「编辑商品」修改；定制项点击 SKU 行的「定制项」；图片点击「管理图片」上传、设主图与排序。
               </p>
             </template>
           </div>
@@ -323,6 +441,38 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   object-fit: cover;
 }
 
+.thumb-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(222, 153, 84, 0.16), transparent 62%),
+    var(--surface-warm);
+}
+
+.thumb-placeholder__mark {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.thumb-placeholder__text {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-soft);
+  line-height: 1.3;
+}
+
 .product-title-block {
   flex: 1;
   min-width: 0;
@@ -349,6 +499,17 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   background: var(--wheat-soft);
   color: var(--wheat-ink);
   font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.category-off-chip {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  color: var(--warn-ink);
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.6;
 }
@@ -383,7 +544,8 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   overflow-wrap: anywhere;
 }
 
-.meta-chip .mono {
+.meta-chip .mono,
+.meta-chip .num {
   color: var(--text-regular);
 }
 
@@ -420,6 +582,71 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   font-size: 11px;
 }
 
+.readiness-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-soft);
+}
+
+.readiness-strip__label {
+  font-size: 11.5px;
+  color: var(--text-soft);
+  margin-right: 2px;
+}
+
+.ready-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  line-height: 1.65;
+  font-weight: 600;
+}
+
+.ready-chip__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.ready-chip.is-ok {
+  background: var(--success-bg);
+  border-color: var(--success-line);
+  color: var(--success-ink);
+}
+
+.ready-chip.is-bad {
+  background: var(--danger-bg);
+  border-color: var(--danger-line);
+  color: var(--danger-ink);
+}
+
+.ready-chip.is-suggest {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
+}
+
+.readiness-detail {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--danger-ink);
+  overflow-wrap: anywhere;
+}
+
 .product-side {
   flex: none;
   display: flex;
@@ -429,6 +656,18 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   padding-left: 16px;
   border-left: 1px solid var(--line-soft);
   min-width: 172px;
+}
+
+.product-side__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+}
+
+.product-side__actions .el-button {
+  margin-left: 0;
 }
 
 .product-switch {
@@ -483,7 +722,7 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 6px 12px;
   margin-bottom: 9px;
 }
 
@@ -494,6 +733,13 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   font-size: 14px;
   font-weight: 650;
   color: var(--text);
+}
+
+.sku-section__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 
 .count-chip {
@@ -522,9 +768,14 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
 }
 
 .sku-empty {
-  padding: 10px 0 16px;
-  color: var(--text-soft);
+  padding: 10px 12px 14px;
+  margin-bottom: 8px;
+  color: var(--text-regular);
   font-size: 13px;
+  line-height: 1.65;
+  border-radius: 9px;
+  border: 1px dashed var(--line);
+  background: var(--surface-muted);
 }
 
 .sku-table-wrap {
@@ -536,7 +787,7 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
 }
 
 .sku-table {
-  min-width: 880px;
+  min-width: 1140px;
 }
 
 .sku-spec {
@@ -598,6 +849,41 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   font-size: 12px;
   line-height: 1.6;
   white-space: nowrap;
+}
+
+.track-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.track-chip.is-inventory {
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+  color: var(--green-ink);
+}
+
+.track-chip.is-capacity {
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  color: var(--text-regular);
+}
+
+.sku-custom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.sku-custom__count {
+  font-size: 12.5px;
+  color: var(--text-regular);
 }
 
 .sku-status {
@@ -717,6 +1003,7 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   padding-top: 8px;
   border-top: 1px dashed var(--line);
   font-size: 12px;
+  line-height: 1.6;
   color: var(--text-soft);
 }
 
@@ -729,6 +1016,8 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
     padding-left: 0;
     padding-top: 10px;
     border-left: 0;
@@ -739,6 +1028,11 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   }
   .switch-hint {
     text-align: left;
+  }
+  .product-side__actions {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 }
 
@@ -752,11 +1046,17 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
     height: 48px;
     border-radius: 10px;
   }
+  .thumb-placeholder__text {
+    display: none;
+  }
   .product-name {
     font-size: 16px;
   }
   .sku-section {
     padding: 12px 12px 4px;
+  }
+  .sku-section__hint {
+    display: none;
   }
   .product-readonly {
     padding: 6px 12px 12px;
@@ -764,9 +1064,11 @@ function onSkuSwitchChange(sku: ProductSku, value: string | number | boolean): v
   .readonly-grid {
     grid-template-columns: 1fr;
   }
-  .product-side {
-    flex-wrap: wrap;
-    gap: 8px;
+  .product-side__actions {
+    width: 100%;
+  }
+  .product-side__actions .el-button {
+    flex: 1 1 120px;
   }
   .switch-hint {
     display: none;

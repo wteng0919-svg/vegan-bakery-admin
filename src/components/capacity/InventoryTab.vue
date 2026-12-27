@@ -55,6 +55,8 @@ const skuInfos = computed<InventorySkuInfo[]>(() => {
         productName: product.name,
         specLabel: sku.specLabel,
         code: sku.code,
+        trackInventory:
+          typeof sku.trackInventory === 'boolean' ? sku.trackInventory : undefined,
       })
     }
   }
@@ -92,6 +94,10 @@ async function loadInventories(mode: 'reset' | 'refresh' = 'reset'): Promise<voi
   }
 
   const infos = skuInfos.value
+  // 后端商品接口已返回 trackInventory：明确未启用库存管理的 SKU 直接归入“使用制作产能”，
+  // 不再逐个请求库存接口产生无意义的 404；旧接口未返回该字段时仍按原方式探测兜底。
+  const knownUntracked = infos.filter((info) => info.trackInventory === false)
+  const probeInfos = infos.filter((info) => info.trackInventory !== false)
   const token = gate.begin()
   loading.value = true
   if (mode === 'reset') {
@@ -102,9 +108,19 @@ async function loadInventories(mode: 'reset' | 'refresh' = 'reset'): Promise<voi
     inlineError.value = ''
   }
 
+  if (probeInfos.length === 0) {
+    tracked.value = []
+    untracked.value = knownUntracked
+    loaded.value = true
+    errorMessage.value = ''
+    inlineError.value = ''
+    if (token.isLatest()) loading.value = false
+    return
+  }
+
   try {
     const results = await Promise.allSettled(
-      infos.map(async (info) => ({
+      probeInfos.map(async (info) => ({
         info,
         inventory: await fetchInventory(info.skuId, token.signal),
       })),
@@ -112,11 +128,11 @@ async function loadInventories(mode: 'reset' | 'refresh' = 'reset'): Promise<voi
     if (!token.isLatest()) return
 
     const ok: TrackedEntry[] = []
-    const notTracked: InventorySkuInfo[] = []
+    const notTracked: InventorySkuInfo[] = [...knownUntracked]
     const failures: string[] = []
 
     results.forEach((result, index) => {
-      const info = infos[index]!
+      const info = probeInfos[index]!
       if (result.status === 'fulfilled') {
         ok.push({ info, inventory: result.value.inventory })
         return
@@ -124,8 +140,15 @@ async function loadInventories(mode: 'reset' | 'refresh' = 'reset'): Promise<voi
       const reason: unknown = result.reason
       if (isAbortedError(reason)) return
       if (isAdminApiError(reason) && reason.code === 'NOT_FOUND') {
-        // 后端对不跟踪库存的 SKU 返回 404 业务提示：友好展示，不作为整页故障
-        notTracked.push(info)
+        if (info.trackInventory === true) {
+          // 明确启用库存管理却没有库存记录：提示异常而不是悄悄归类为制作产能
+          failures.push(
+            `${info.productName} · ${info.specLabel}：已启用库存管理但未返回库存记录，请在商品页重新保存该 SKU 或刷新后重试`,
+          )
+        } else {
+          // 旧接口未返回 trackInventory 时：404 视为不跟踪库存，不作为整页故障
+          notTracked.push(info)
+        }
         return
       }
       if (isAdminApiError(reason) && reason.code === 'UNAUTHORIZED') return
@@ -247,7 +270,7 @@ onBeforeUnmount(() => {
   <div class="tab-stack">
     <div class="inv-toolbar">
       <p class="inv-toolbar__hint">
-        库存数据实时读取自 GET /admin/inventory/{skuId}。仅使用库存管理的 SKU 提供库存卡片；不跟踪库存的 SKU 会返回业务提示，页面友好展示而不当作整页故障。
+        库存数据实时读取自 GET /admin/inventory/{skuId}。后台商品接口已返回 trackInventory：启用库存管理的 SKU 显示库存卡片；未启用库存管理的 SKU 归入「使用制作产能」，不逐个发起库存探测；旧接口未返回该字段时仍逐个读取并按 404 业务提示兜底。
       </p>
       <el-button
         :icon="Refresh"
@@ -375,7 +398,7 @@ onBeforeUnmount(() => {
         >
           <div class="untracked-panel__head">
             <h3 class="untracked-panel__title">使用制作产能而非库存的 SKU</h3>
-            <span class="untracked-panel__hint">后端未返回库存记录（业务提示），并非页面故障</span>
+            <span class="untracked-panel__hint">trackInventory 未启用或后端未返回库存记录，并非页面故障</span>
           </div>
           <p class="untracked-panel__lead">
             <template v-if="tracked.length === 0">

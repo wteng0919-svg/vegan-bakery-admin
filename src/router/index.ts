@@ -36,6 +36,12 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'categories',
+        name: 'categories',
+        component: () => import('@/pages/CategoriesPage.vue'),
+        meta: { title: '商品分类', navKey: 'categories' },
+      },
+      {
         path: 'products',
         name: 'products',
         component: () => import('@/pages/ProductsPage.vue'),
