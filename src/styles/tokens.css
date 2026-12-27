@@ -1,0 +1,89 @@
+/* 素屿·暖焙 运营后台设计变量：谷香棕 #87522D、奶油中性色、少量自然绿 */
+:root {
+  color-scheme: light;
+
+  --brand: #87522d;
+  --brand-dark: #6b3f1f;
+  --brand-deep: #4a2c18;
+  --brand-ink: #33200f;
+  --brand-soft: #f3e6da;
+  --brand-tint: #faf4ee;
+
+  --wheat: #de9954;
+  --wheat-strong: #b8732c;
+  --wheat-soft: #fbe9d2;
+  --wheat-ink: #7d4c18;
+
+  --green: #5f7440;
+  --green-dark: #4a5c30;
+  --green-ink: #3f5527;
+  --green-soft: #e8efdf;
+  --green-line: #c8d6b7;
+
+  --bg: #f4f0ea;
+  --bg-deep: #ece5db;
+  --surface: #fffdf9;
+  --surface-raised: #ffffff;
+  --surface-muted: #faf6f0;
+  --surface-warm: #f8f0e6;
+
+  --line: #e6dccf;
+  --line-soft: #efe7dd;
+  --line-strong: #d4c5b4;
+
+  --text: #2f2219;
+  --text-regular: #4a3a2e;
+  --text-soft: #77685b;
+  --text-faint: #9a8c7f;
+
+  --danger: #a8432d;
+  --danger-dark: #8a3320;
+  --danger-bg: #fbe9e2;
+  --danger-line: #ecc3b5;
+  --danger-ink: #8e3522;
+
+  --success-bg: #e9f0e1;
+  --success-line: #c8d7b7;
+  --success-ink: #3e5829;
+
+  --warn-bg: #fcf0df;
+  --warn-line: #edd3ad;
+  --warn-ink: #845116;
+
+  --info-bg: #eaf0e6;
+  --info-line: #c9d6c2;
+  --info-ink: #3f5847;
+
+  --muted-bg: #f1ece6;
+  --muted-line: #ded5ca;
+  --muted-ink: #6b5c4f;
+
+  --accent-bg: #f5e8dc;
+  --accent-line: #e2c9b2;
+  --accent-ink: #784421;
+
+  --sidebar-bg: #35251b;
+  --sidebar-bg-deep: #2b1d14;
+  --sidebar-text: #eadccc;
+  --sidebar-text-soft: #bca996;
+  --sidebar-line: rgba(255, 255, 255, 0.08);
+
+  --font-sans:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Hiragino Sans GB', system-ui,
+    -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-sm: 0 1px 2px rgba(62, 40, 23, 0.05), 0 2px 8px -4px rgba(62, 40, 23, 0.08);
+  --shadow-md: 0 12px 32px -20px rgba(62, 40, 23, 0.38);
+  --shadow-lg: 0 24px 60px -30px rgba(45, 28, 15, 0.45);
+
+  --sidebar-w: 228px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 60px;
+  --content-max: 1360px;
+}
